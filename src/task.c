@@ -22,11 +22,9 @@ static void task_entry(void)
     /* Only reached if setcontext failed, uc_link takes over. */
 }
 
-task_t *task_create(task_fn fn, void *arg)
+/* Allocate a task and prepare its context. Call with SIGALRM blocked. */
+static task_t *task_alloc(task_fn fn, void *arg)
 {
-    if (fn == NULL)
-        return NULL;
-
     task_t *t = malloc(sizeof *t);
     if (t == NULL)
         return NULL;
@@ -59,10 +57,24 @@ task_t *task_create(task_fn fn, void *arg)
     t->state = TASK_READY;
     t->next  = NULL;
 
-    /* Queue isn't signal-safe and next_id++ isn't atomic. block SIGALRM. */
+    return t;
+}
+
+task_t *task_create(task_fn fn, void *arg)
+{
+    if (fn == NULL)
+        return NULL;
+
+    /*
+     * One section for everything: the queue and next_id++ aren't signal-safe,
+     * and neither is malloc (the scheduler calls free while tasks are paused).
+     */
     block_alarm();
-    t->id = next_id++;
-    queue_enqueue(t);
+    task_t *t = task_alloc(fn, arg);
+    if (t != NULL) {
+        t->id = next_id++;
+        queue_enqueue(t);
+    }
     unblock_alarm();
 
     return t;
