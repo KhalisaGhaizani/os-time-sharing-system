@@ -33,7 +33,7 @@ ALL := check
 ifneq ($(SRC),)
 ALL += $(LIB)
 endif
-ifneq ($(DEMO_SRC),)
+ifneq ($(wildcard demo/main.c),)
 ALL += $(DEMO)
 endif
 ALL += $(TESTS)
